@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Overlay principal</title>
+<style>
+
+  /* Dimensions de référence du canvas */
+  :root {
+    --canvas-w: 1920px;
+    --canvas-h: 1080px;
+  }
+
+  /* Reset de base */
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  /* Police custom */
+  @font-face {
+    font-family: "Novecento Narrow";
+    src: url("assets/fonts/Novecento-NarrowBold.woff2") format("woff2"),
+         url("assets/fonts/Novecento-NarrowBold.woff") format("woff"),
+         url("assets/fonts/Novecento-NarrowBold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: block;
+  }
+
+  /* Conteneur mis à l'échelle pour tenir dans la fenêtre réelle */
+  .scale-wrapper {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    transform-origin: center center;
+  }
+
+  /* Fond de l'overlay */
+  .overlay {
+    position: relative;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    background-image: url("background.png");
+    background-size: 100% 100%;
+  }
+
+  /* Style commun à toutes les boîtes de texte */
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    text-transform: uppercase;
+    font-family: "Novecento Narrow", "Arial Black", Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    white-space: pre;
+    overflow: hidden;
+    padding: 0 10px;
+    box-sizing: border-box;
+  }
+
+  /* Dimensions communes par type de boîte */
+  .name  { top: 3.0568%; width: 24.7232%; height: 6.1135%; font-size: 40px; }
+  .score { top: 3.0568%; width: 5.4121%;  height: 6.1135%; font-size: 44px; }
+
+  /* Position individuelle de chaque boîte */
+  #p2-name  { left: 8.4871%; }
+  #p1-name  { left: 66.6667%; }
+  #p2-score { left: 34.0713%; }
+  #p1-score { left: 60.3936%; }
+
+  #round {
+    left: 45.1415%;
+    top: 1.7467%;
+    width: 9.7171%;
+    height: 6.5502%;
+    font-size: 46px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="scale-wrapper" id="scale-wrapper">
+    <div class="overlay">
+      <div class="box name"  id="p2-name"></div>
+      <div class="box score" id="p2-score"></div>
+      <div class="box"       id="round"></div>
+      <div class="box score" id="p1-score"></div>
+      <div class="box name"  id="p1-name"></div>
+    </div>
+  </div>
+
+  <script>
+
+    // Mise à l'échelle du canvas selon la taille réelle de la fenêtre
+    const largeurCanvas = 1920;
+    const hauteurCanvas = 1080;
+    const cadre = document.getElementById("scale-wrapper");
+
+    function ajusteALaFenetre() {
+      const zoom = Math.min(window.innerWidth / largeurCanvas, window.innerHeight / hauteurCanvas);
+      cadre.style.transform = `translate(-50%, -50%) scale(${zoom})`;
+    }
+    window.addEventListener("resize", ajusteALaFenetre);
+    ajusteALaFenetre();
+
+    // Rétrécissement automatique du texte pour qu'il tienne dans sa boîte
+    const tailleMiniRatio = 0.3;
+    const contexteMesure = document.createElement("canvas").getContext("2d");
+
+    // Couleur du tag avant le "|" (à personnaliser plus tard)
+    const couleurTag = "green";
+
+    function afficheContenu(boite, texte) {
+      boite.textContent = "";
+      const i = texte.indexOf("|");
+      if (i === -1) {
+        boite.textContent = texte;
+        return;
+      }
+      const tag = document.createElement("span");
+      tag.style.color = couleurTag;
+      tag.textContent = texte.slice(0, i);
+      boite.append(tag, texte.slice(i));
+    }
+
+    function metsLeTexte(idBoite, texte, taille) {
+      const boite = document.getElementById(idBoite);
+      const texteAffiche = texte.replace(/\t/g, "    ");
+      boite.style.fontSize = taille + "px";
+
+      const style = getComputedStyle(boite);
+      const largeurDispo = boite.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      contexteMesure.font = `${style.fontWeight} ${taille}px ${style.fontFamily}`;
+      const largeurTexte = contexteMesure.measureText(texteAffiche).width;
+
+      if (largeurTexte > largeurDispo && largeurTexte > 0) {
+        boite.style.fontSize = Math.max(taille * largeurDispo / largeurTexte, taille * tailleMiniRatio) + "px";
+      }
+
+      afficheContenu(boite, texteAffiche);
+    }
+
+    // Config des données : quel fichier remplit quelle boîte, à quelle taille, avec quel défaut
+    const champs = [
+      { id: "p1-name",  fichier: "Player 1.txt", taille: 40 },
+      { id: "p2-name",  fichier: "Player 2.txt", taille: 40 },
+      { id: "p1-score", fichier: "Score 1.txt",  taille: 44, defaut: "0" },
+      { id: "p2-score", fichier: "Score 2.txt",  taille: 44, defaut: "0" },
+      { id: "round",    fichier: "Round.txt",    taille: 46 },
+    ];
+    const delaiActualisationMs = 1000;
+
+    // Lecture des fichiers texte et rafraîchissement périodique de l'affichage
+    async function lisLeFichier(chemin) {
+      try {
+        const reponse = await fetch(chemin + "?t=" + Date.now());
+        return reponse.ok ? (await reponse.text()).trim() : "";
+      } catch {
+        return "";
+      }
+    }
+
+    async function rafraichisTout() {
+      await Promise.all(champs.map(async c => {
+        const texte = (await lisLeFichier(c.fichier)) || c.defaut || "";
+        metsLeTexte(c.id, texte, c.taille);
+      }));
+    }
+
+    rafraichisTout();
+    setInterval(rafraichisTout, delaiActualisationMs);
+  </script>
+
+</body>
+</html>
