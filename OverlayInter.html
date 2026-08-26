@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Overlay Intermission</title>
+<style>
+
+  :root {
+    --canvas-w: 1920px;
+    --canvas-h: 1080px;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  @font-face {
+    font-family: "Milker";
+    src: url("assets/fonts/Milker.woff2") format("woff2"),
+         url("assets/fonts/Milker.woff") format("woff"),
+         url("assets/fonts/Milker.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: block;
+  }
+
+  .scale-wrapper {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    transform-origin: center center;
+  }
+
+  .overlay {
+    position: relative;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    background-image: url("interggs.png");
+    background-size: 100% 100%;
+  }
+
+  .box {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-transform: uppercase;
+    font-family: "Milker", "Arial Black", Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    white-space: pre;
+    overflow: hidden;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
+
+  .name, .score {
+    top: 69.77%;
+    height: 4.31%;
+  }
+
+  .name {
+    width: 10.29%;
+    font-size: 24px;
+    color: #00FFCE;
+  }
+
+  .score {
+    width: 3.65%;
+    font-size: 34px;
+    color: #FFFFFF;
+  }
+
+  #p1-name  { left: 28.125%;  }
+  #p2-name  { left: 60.9375%; }
+  #p1-score { left: 43.11%;   }
+  #p2-score { left: 52.99%;   }
+
+  #round {
+    left: 78.49%;
+    top: 84.35%;
+    width: 19.66%;
+    height: 9.95%;
+    font-size: 90px;
+    color: #00FFCE;
+  }
+</style>
+</head>
+<body>
+
+  <div class="scale-wrapper" id="scale-wrapper">
+    <div class="overlay">
+      <div class="box name"  id="p1-name"></div>
+      <div class="box score" id="p1-score"></div>
+      <div class="box"       id="round"></div>
+      <div class="box score" id="p2-score"></div>
+      <div class="box name"  id="p2-name"></div>
+    </div>
+  </div>
+
+  <script>
+
+    const largeurCanvas = 1920;
+    const hauteurCanvas = 1080;
+    const cadre = document.getElementById("scale-wrapper");
+
+    function ajusteALaFenetre() {
+      const zoom = Math.min(window.innerWidth / largeurCanvas, window.innerHeight / hauteurCanvas);
+      cadre.style.transform = `translate(-50%, -50%) scale(${zoom})`;
+    }
+    window.addEventListener("resize", ajusteALaFenetre);
+    ajusteALaFenetre();
+
+    const tailleMiniRatio = 0.3;
+    const contexteMesure = document.createElement("canvas").getContext("2d");
+
+    const couleurTag = "#FFFFFF";
+
+    function afficheContenu(boite, texte) {
+      boite.textContent = "";
+      const i = texte.indexOf("|");
+      if (i === -1) {
+        boite.textContent = texte;
+        return;
+      }
+      const tag = document.createElement("span");
+      tag.style.color = couleurTag;
+      tag.textContent = texte.slice(0, i);
+      boite.append(tag, texte.slice(i));
+    }
+
+    function metsLeTexte(idBoite, texte, tailleDeBase) {
+      const boite = document.getElementById(idBoite);
+      const texteAffiche = texte.replace(/\t/g, "    ");
+
+      const style0 = getComputedStyle(boite);
+      const padV = parseFloat(style0.paddingTop) + parseFloat(style0.paddingBottom);
+      const hauteurDispoV = boite.clientHeight - padV;
+      let taille = Math.min(tailleDeBase, hauteurDispoV / 0.75);
+
+      boite.style.fontSize = taille + "px";
+
+      const style = getComputedStyle(boite);
+      const largeurDispo = boite.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      contexteMesure.font = `${style.fontWeight} ${taille}px ${style.fontFamily}`;
+      const largeurTexte = contexteMesure.measureText(texteAffiche).width;
+
+      if (largeurTexte > largeurDispo && largeurTexte > 0) {
+        taille = Math.max(taille * largeurDispo / largeurTexte, tailleDeBase * tailleMiniRatio);
+        boite.style.fontSize = taille + "px";
+      }
+
+      afficheContenu(boite, texteAffiche);
+    }
+
+    const champs = [
+      { id: "p1-name",  fichier: "Player 1.txt", taille: 24, defaut: "TAG | PLAYER 1" },
+      { id: "p2-name",  fichier: "Player 2.txt", taille: 24, defaut: "TAG | PLAYER 1" },
+      { id: "p1-score", fichier: "Score 1.txt",  taille: 34, defaut: "0" },
+      { id: "p2-score", fichier: "Score 2.txt",  taille: 34, defaut: "0" },
+      { id: "round",    fichier: "Round.txt",    taille: 90, defaut: "FINALS" },
+    ];
+    const delaiActualisationMs = 1000;
+
+    async function lisLeFichier(chemin) {
+      try {
+        const reponse = await fetch(chemin + "?t=" + Date.now());
+        return reponse.ok ? (await reponse.text()).trim() : "";
+      } catch {
+        return "";
+      }
+    }
+
+    async function rafraichisTout() {
+      await Promise.all(champs.map(async c => {
+        const texte = (await lisLeFichier(c.fichier)) || c.defaut || "";
+        metsLeTexte(c.id, texte, c.taille);
+      }));
+    }
+
+    rafraichisTout();
+    setInterval(rafraichisTout, delaiActualisationMs);
+  </script>
+
+</body>
+</html>

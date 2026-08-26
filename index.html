@@ -47,7 +47,7 @@
     position: relative;
     width: var(--canvas-w);
     height: var(--canvas-h);
-    background-image: url("background.png");
+    background-image: url("overlay_mOOR1NG.png");
     background-size: 100% 100%;
   }
 
@@ -64,26 +64,36 @@
     font-weight: 700;
     white-space: pre;
     overflow: hidden;
-    padding: 0 10px;
+    padding: 0 6px;
     box-sizing: border-box;
   }
 
-  /* Dimensions communes par type de boîte */
-  .name  { top: 3.0568%; width: 24.7232%; height: 6.1135%; font-size: 40px; }
-  .score { top: 3.0568%; width: 5.4121%;  height: 6.1135%; font-size: 44px; }
+  /*
+    Toutes les valeurs ci-dessous ont été mesurées directement sur
+    overlay_mOOR1NG.png (1920x1080) pour correspondre EXACTEMENT
+    aux rectangles rouges (boîtes de nom) et aux zones visibles des
+    scores / round, afin que le texte ne dépasse jamais le cadre.
+  */
+
+  /* Boîtes de nom : calées sur les bordures rouges -> 427-769px et 1151-1493px, 10-38px */
+  .name  { top: 0.9259%; width: 17.8125%; height: 2.5926%; font-size: 28px; }
+
+  /* Boîtes de score : calées sur 357-397px / 1522-1562px, 0-46px */
+  .score { top: 0%; width: 2.0833%; height: 4.2593%; font-size: 40px; }
 
   /* Position individuelle de chaque boîte */
-  #p2-name  { left: 8.4871%; }
-  #p1-name  { left: 66.6667%; }
-  #p2-score { left: 34.0713%; }
-  #p1-score { left: 60.3936%; }
+  #p2-name  { left: 22.2396%; }
+  #p1-name  { left: 59.9479%; }
+  #p2-score { left: 18.5938%; }
+  #p1-score { left: 79.2708%; }
 
+  /* Boîte round : calée sur 795-1124px, 3-28px */
   #round {
-    left: 45.1415%;
-    top: 1.7467%;
-    width: 9.7171%;
-    height: 6.5502%;
-    font-size: 46px;
+    left: 41.4063%;
+    top: 0.2778%;
+    width: 17.1354%;
+    height: 2.3148%;
+    font-size: 24px;
   }
 </style>
 </head>
@@ -133,18 +143,29 @@
       boite.append(tag, texte.slice(i));
     }
 
-    function metsLeTexte(idBoite, texte, taille) {
+    function metsLeTexte(idBoite, texte, tailleDeBase) {
       const boite = document.getElementById(idBoite);
       const texteAffiche = texte.replace(/\t/g, "    ");
+
+      // 1) On plafonne d'abord la taille à la hauteur RÉELLE de la boîte
+      //    (le rectangle rouge / la zone visible), pour ne jamais dépasser
+      //    verticalement, même si tailleDeBase est trop grand.
+      const style0 = getComputedStyle(boite);
+      const padV = parseFloat(style0.paddingTop) + parseFloat(style0.paddingBottom);
+      const hauteurDispoV = boite.clientHeight - padV;
+      let taille = Math.min(tailleDeBase, hauteurDispoV / 0.75); // 0.75 ≈ ratio hauteur de casse / font-size
+
       boite.style.fontSize = taille + "px";
 
+      // 2) Puis on vérifie la largeur et on réduit si le texte dépasse
       const style = getComputedStyle(boite);
       const largeurDispo = boite.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       contexteMesure.font = `${style.fontWeight} ${taille}px ${style.fontFamily}`;
       const largeurTexte = contexteMesure.measureText(texteAffiche).width;
 
       if (largeurTexte > largeurDispo && largeurTexte > 0) {
-        boite.style.fontSize = Math.max(taille * largeurDispo / largeurTexte, taille * tailleMiniRatio) + "px";
+        taille = Math.max(taille * largeurDispo / largeurTexte, tailleDeBase * tailleMiniRatio);
+        boite.style.fontSize = taille + "px";
       }
 
       afficheContenu(boite, texteAffiche);
@@ -152,11 +173,11 @@
 
     // Config des données : quel fichier remplit quelle boîte, à quelle taille, avec quel défaut
     const champs = [
-      { id: "p1-name",  fichier: "Player 1.txt", taille: 40 },
-      { id: "p2-name",  fichier: "Player 2.txt", taille: 40 },
-      { id: "p1-score", fichier: "Score 1.txt",  taille: 44, defaut: "0" },
-      { id: "p2-score", fichier: "Score 2.txt",  taille: 44, defaut: "0" },
-      { id: "round",    fichier: "Round.txt",    taille: 46 },
+      { id: "p1-name",  fichier: "Player 1.txt", taille: 28 },
+      { id: "p2-name",  fichier: "Player 2.txt", taille: 28 },
+      { id: "p1-score", fichier: "Score 1.txt",  taille: 40, defaut: "0" },
+      { id: "p2-score", fichier: "Score 2.txt",  taille: 40, defaut: "0" },
+      { id: "round",    fichier: "Round.txt",    taille: 24 },
     ];
     const delaiActualisationMs = 1000;
 

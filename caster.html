@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Overlay Casters</title>
+<style>
+
+  :root {
+    --canvas-w: 1920px;
+    --canvas-h: 1080px;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  @font-face {
+    font-family: "Milker";
+    src: url("assets/fonts/Milker.woff2") format("woff2"),
+         url("assets/fonts/Milker.woff") format("woff"),
+         url("assets/fonts/Milker.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: block;
+  }
+
+  .scale-wrapper {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    transform-origin: center center;
+  }
+
+  .overlay {
+    position: relative;
+    width: var(--canvas-w);
+    height: var(--canvas-h);
+    background-image: url("Caster.png");
+    background-size: 100% 100%;
+  }
+
+  .caster {
+    position: absolute;
+    top: 79.35%;
+    width: 33.7%;
+    height: 8.21%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    text-transform: uppercase;
+    font-family: "Milker", "Arial Black", Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    color: #0B131A;
+    white-space: pre;
+    overflow: hidden;
+    padding: 0 42px;
+    box-sizing: border-box;
+  }
+
+  #caster1 { left: 6.37%;  }
+  #caster2 { left: 59.91%; }
+
+</style>
+</head>
+<body>
+
+  <div class="scale-wrapper" id="scale-wrapper">
+    <div class="overlay">
+      <div class="caster" id="caster1"></div>
+      <div class="caster" id="caster2"></div>
+    </div>
+  </div>
+
+  <script>
+
+    const largeurCanvas = 1920;
+    const hauteurCanvas = 1080;
+    const cadre = document.getElementById("scale-wrapper");
+
+    function ajusteALaFenetre() {
+      const zoom = Math.min(window.innerWidth / largeurCanvas, window.innerHeight / hauteurCanvas);
+      cadre.style.transform = `translate(-50%, -50%) scale(${zoom})`;
+    }
+    window.addEventListener("resize", ajusteALaFenetre);
+    ajusteALaFenetre();
+
+    const tailleMiniRatio = 0.3;
+    const contexteMesure = document.createElement("canvas").getContext("2d");
+
+    function metsLeTexte(idBoite, texte, tailleDeBase) {
+      const boite = document.getElementById(idBoite);
+      const texteAffiche = texte.replace(/\t/g, "    ");
+
+      const style0 = getComputedStyle(boite);
+      const padV = parseFloat(style0.paddingTop) + parseFloat(style0.paddingBottom);
+      const hauteurDispoV = boite.clientHeight - padV;
+      let taille = Math.min(tailleDeBase, hauteurDispoV / 0.75);
+
+      boite.style.fontSize = taille + "px";
+
+      const style = getComputedStyle(boite);
+      const largeurDispo = boite.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      contexteMesure.font = `${style.fontWeight} ${taille}px ${style.fontFamily}`;
+      const largeurTexte = contexteMesure.measureText(texteAffiche).width;
+
+      if (largeurTexte > largeurDispo && largeurTexte > 0) {
+        taille = Math.max(taille * largeurDispo / largeurTexte, tailleDeBase * tailleMiniRatio);
+        boite.style.fontSize = taille + "px";
+      }
+
+      boite.textContent = texteAffiche;
+    }
+
+    const champs = [
+      { id: "caster1", fichier: "Caster 1 Name.txt", taille: 48, defaut: "TAG | CASTER 1" },
+      { id: "caster2", fichier: "Caster 2 Name.txt", taille: 48, defaut: "TAG | CASTER 2" },
+    ];
+    const delaiActualisationMs = 1000;
+
+    async function lisLeFichier(chemin) {
+      try {
+        const reponse = await fetch(chemin + "?t=" + Date.now());
+        return reponse.ok ? (await reponse.text()).trim() : "";
+      } catch {
+        return "";
+      }
+    }
+
+    async function rafraichisTout() {
+      await Promise.all(champs.map(async c => {
+        const texte = (await lisLeFichier(c.fichier)) || c.defaut || "";
+        metsLeTexte(c.id, texte, c.taille);
+      }));
+    }
+
+    rafraichisTout();
+    setInterval(rafraichisTout, delaiActualisationMs);
+  </script>
+
+</body>
+</html>
